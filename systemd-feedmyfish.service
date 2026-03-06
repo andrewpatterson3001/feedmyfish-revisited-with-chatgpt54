@@ -1,0 +1,14 @@
+[Unit]
+Description=Feed My Fish FastAPI Service
+After=network.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/feedmyfish_phase1
+EnvironmentFile=/home/pi/feedmyfish_phase1/.env
+ExecStart=/usr/bin/python3 /home/pi/feedmyfish_phase1/run.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

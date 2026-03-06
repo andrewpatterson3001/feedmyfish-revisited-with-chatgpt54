@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ app_name }}</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 900px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      background: #f7f8fa;
+      color: #1d2733;
+    }
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 1.25rem;
+      box-shadow: 0 2px 10px rgba(0,0,0,.08);
+      margin-bottom: 1rem;
+    }
+    button {
+      background: #2b6cb0;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 0.8rem 1rem;
+      cursor: pointer;
+      font-size: 1rem;
+    }
+    button:disabled {
+      opacity: .6;
+      cursor: wait;
+    }
+    input {
+      padding: 0.6rem;
+      border-radius: 8px;
+      border: 1px solid #cbd5e0;
+      width: 140px;
+      margin-right: .5rem;
+    }
+    .muted { color: #5b6570; }
+    ul { padding-left: 1.25rem; }
+    .row { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+    #result { white-space: pre-wrap; background: #f0f4f8; padding: .75rem; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <h1>{{ app_name }}</h1>
+  <p class="muted">Modern Phase 1 rebuild: local dashboard + API + schedule + Raspberry Pi motor control.</p>
+
+  <div class="card">
+    <h2>Status</h2>
+    <p><strong>GPIO mode:</strong> {{ 'Enabled' if gpio_enabled else 'Simulation' }}</p>
+    <p><strong>Timezone:</strong> {{ timezone }}</p>
+    <p><strong>Total feeds this runtime:</strong> {{ total_feeds }}</p>
+    <p><strong>Last feed:</strong> {{ last_feed_at if last_feed_at else 'No feed yet' }}</p>
+  </div>
+
+  <div class="card">
+    <h2>Feed Now</h2>
+    <div class="row">
+      <label for="steps">Motor steps</label>
+      <input id="steps" type="number" min="1" value="{{ default_feed_steps }}" />
+      <button id="feedButton">Feed Fish</button>
+    </div>
+    <p class="muted">Tip: start in simulation mode, then set GPIO_ENABLED=true on the Pi after wiring verification.</p>
+    <div id="result" style="margin-top:1rem;">Ready.</div>
+  </div>
+
+  <div class="card">
+    <h2>Schedules</h2>
+    <ul>
+      {% for schedule in schedules %}
+      <li>{{ schedule.name }} — {{ "%02d"|format(schedule.hour) }}:{{ "%02d"|format(schedule.minute) }} — {{ schedule.steps }} steps {% if not schedule.enabled %}(disabled){% endif %}</li>
+      {% else %}
+      <li>No schedules configured.</li>
+      {% endfor %}
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Recent Feed Events</h2>
+    <ul>
+      {% for item in feed_history %}
+      <li>{{ item.timestamp }} — {{ item.source }} — {{ item.steps }} steps ({{ item.revolutions }} rev)</li>
+      {% else %}
+      <li>No feed events yet.</li>
+      {% endfor %}
+    </ul>
+  </div>
+
+  <script>
+    const button = document.getElementById('feedButton');
+    const resultBox = document.getElementById('result');
+    const stepsInput = document.getElementById('steps');
+
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      resultBox.textContent = 'Feeding...';
+      try {
+        const response = await fetch('/api/feed', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ steps: Number(stepsInput.value), source: 'dashboard' })
+        });
+        const data = await response.json();
+        resultBox.textContent = JSON.stringify(data, null, 2);
+        setTimeout(() => window.location.reload(), 1200);
+      } catch (error) {
+        resultBox.textContent = 'Request failed: ' + error;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
